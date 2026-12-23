@@ -50,7 +50,7 @@ set_gps() {  # <latitude> <longitude>
   while sleep 3; do adb emu geo fix "$2" "$1"; done > /dev/null 2>&1 &
   GPS_PID=$!
 }
-ends() { adb logcat -d -s PurplePeacockRun:I 2>/dev/null | grep -oE 'RUN_(DONE saved=[0-9]+ errors=[0-9]+|REFUSED)' || true; }
+ends() { adb logcat -d -s PurplePeacockRun:I 2>/dev/null | grep -oE 'RUN_(DONE saved=[0-9]+ errors=[0-9]+|REFUSED_GPS|REFUSED)' || true; }
 open_target() {
   sh_ am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$(sh_ cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG" | tail -1)"
 }
@@ -84,17 +84,18 @@ while IFS=$'\t' read -r place lat lon problem <&3; do
   # Close the shopping app before moving, so it can't carry on with the previous place.
   sh_ am force-stop "$PKG"
   if ! set_gps "$lat" "$lon"; then stop_gps; log "Location $n: skipped, GPS not set."; error_row "$place" "Skipped: could not set the phone's GPS"; continue; fi
-  log "Location $n: GPS moved."
   before="$(ends | wc -l)"
   # 0x10008000 = new task + clear task, so the crawler always opens fresh and reads the new job.
-  sh_ "am start -f 0x10008000 -n com.purplepeacock/.MainActivity --ez autostart true --es pkg '$PKG' --es pincodes '${place//\'/}' --es skus '${PRODUCTS//\'/}' --ei scrolls ${SCROLLS:-1}" > /dev/null
+  # It waits for the GPS to reach the place and refuses to crawl if it doesn't.
+  sh_ "am start -f 0x10008000 -n com.purplepeacock/.MainActivity --ez autostart true --es pkg '$PKG' --es pincodes '${place//\'/}' --es skus '${PRODUCTS//\'/}' --ei scrolls ${SCROLLS:-1} --es lat $lat --es lon $lon" > /dev/null
   t=$SECONDS
   while :; do
     sleep 5
     all="$(ends)"
     if [ "$(printf '%s' "$all" | grep -c .)" -gt "$before" ]; then
       line="$(tail -1 <<< "$all")"; snap "2_location_$n"
-      if [ "$line" = RUN_REFUSED ]; then log "Location $n: the crawler refused to start."; error_row "$place" "Crawler refused to start"
+      if [ "$line" = RUN_REFUSED_GPS ]; then log "Location $n: skipped, the phone's GPS did not get there."; error_row "$place" "Skipped: the phone's GPS did not reach this place"
+      elif [ "$line" = RUN_REFUSED ]; then log "Location $n: the crawler refused to start."; error_row "$place" "Crawler refused to start"
       else log "Location $n: done in $((SECONDS - t))s, ${line#RUN_DONE }"; fi
       break
     fi
