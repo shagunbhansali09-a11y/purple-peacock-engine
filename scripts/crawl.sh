@@ -29,8 +29,21 @@ t=$SECONDS
 sh_ am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$(sh_ cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PKG" | tail -1)" > "$OUT/launch.txt"
 log "Shopping app opened in $((SECONDS - t))s."
 sleep 20; snap 1_opened
-if grep -qiE 'enter (your )?(mobile|phone) number|text="(login|log in|sign in|continue with)|\bOTP\b' "$OUT/1_opened.xml" 2>/dev/null; then
-  log "The shopping app is asking for a sign-in."; [ "${ALLOW_SIGNED_OUT:-false}" = true ] || exit 4
+# Tap the centre of the first element whose text or description is exactly $2, on saved screen $1.
+tap() {
+  local b
+  b="$(grep -oE "<node[^>]*(text|content-desc)=\"$2\"[^>]*>" "$OUT/$1.xml" 2>/dev/null | grep -oE 'bounds="[^"]+"' | head -1 | grep -oE '[0-9]+' | tr '\n' ' ')"
+  [ -n "$b" ] || return 1
+  # shellcheck disable=SC2086
+  set -- $b; sh_ input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+signin_screen() { grep -qiE 'enter (your )?(mobile|phone) number' "$OUT/$1.xml" 2>/dev/null; }
+if signin_screen 1_opened; then
+  log "The shopping app offers a sign-in; using its Skip button."
+  tap 1_opened Skip || { log "No Skip button."; exit 4; }
+  sleep 15; snap 1b_skipped
+  ! signin_screen 1b_skipped || { log "The shopping app insists on a sign-in."; exit 4; }
+  sleep 10; snap 1c_home
 fi
 
 adb logcat -c || true
