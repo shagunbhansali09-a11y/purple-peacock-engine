@@ -1,0 +1,25 @@
+name: Connection test
+
+# Manual. Checks that a GitHub machine can go out through the home PC. Crawls nothing.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  id-token: write   # lets Tailscale verify this repo (no stored key)
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Connect through the home PC
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OIDC_CLIENT_ID }}
+          audience: ${{ secrets.TS_OIDC_AUDIENCE }}
+          tags: tag:ci
+          args: --exit-node=${{ secrets.TS_EXIT_NODE }}
+      - run: scripts/home_connection.sh check
+      - if: always()
+        run: scripts/home_connection.sh leave || true
