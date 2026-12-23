@@ -40,8 +40,13 @@ tap() {
 signin_screen() { grep -qiE 'enter (your )?(mobile|phone) number' "$OUT/$1.xml" 2>/dev/null; }
 if signin_screen 1_opened; then
   log "The shopping app offers a sign-in; using its Skip button."
-  tap 1_opened Skip || { log "No Skip button."; exit 4; }
-  sleep 15; snap 1b_skipped
+  cp "$OUT/1_opened.xml" "$OUT/1b_skipped.xml"
+  # The first tap can be swallowed while the screen is still settling or a keyboard is open.
+  for _ in 1 2 3; do
+    tap 1b_skipped Skip || { log "No Skip button."; exit 4; }
+    sleep 12; snap 1b_skipped
+    signin_screen 1b_skipped || break
+  done
   ! signin_screen 1b_skipped || { log "The shopping app insists on a sign-in."; exit 4; }
   sleep 10; snap 1c_home
 fi

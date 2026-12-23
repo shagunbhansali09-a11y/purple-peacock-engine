@@ -59,7 +59,7 @@ case "${1:-}" in
     sh_ settings put secure enabled_accessibility_services com.purplepeacock/com.purplepeacock.PurplePeacockService
     sh_ settings put secure accessibility_enabled 1
     sleep 3
-    sh_ dumpsys accessibility | grep -q 'Purple Peacock\|purplepeacock' || die "The crawler service did not turn on."
+    [[ "$(sh_ dumpsys accessibility)" == *purplepeacock* ]] || die "The crawler service did not turn on."
     log "Apps installed, crawler service on." ;;
   stop)
     sh_ sync; adb emu kill > /dev/null 2>&1 || true
