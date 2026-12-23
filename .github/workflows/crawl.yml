@@ -26,7 +26,12 @@ jobs:
       RUN: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check the secret
-        run: '[ -n "$GH_TOKEN" ] || { echo "::error::PRIVATE_REPO_TOKEN secret is missing."; exit 1; }'
+        run: |
+          bad() { echo "::error::PRIVATE_REPO_TOKEN $1"; exit 1; }
+          [ -n "$GH_TOKEN" ] || bad "secret is missing."
+          case "$GH_TOKEN" in *[[:space:]]*) bad "has a space or line break in it. Paste it again." ;; esac
+          case "$GH_TOKEN" in github_pat_*) ;; *) bad "is not a GitHub token (it should start with github_pat_). Paste it again." ;; esac
+          gh api "repos/$GH_REPO" --jq .name > /dev/null 2>&1 || bad "was refused by GitHub (cut short, expired or for another repo)."
       - uses: actions/checkout@v4
         with: { path: engine }
       - name: Get what to crawl (private)
