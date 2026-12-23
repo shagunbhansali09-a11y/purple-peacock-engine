@@ -31,7 +31,8 @@ jobs:
           [ -n "$GH_TOKEN" ] || bad "secret is missing."
           case "$GH_TOKEN" in *[[:space:]]*) bad "has a space or line break in it. Paste it again." ;; esac
           case "$GH_TOKEN" in github_pat_*) ;; *) bad "is not a GitHub token (it should start with github_pat_). Paste it again." ;; esac
-          gh api "repos/$GH_REPO" --jq .name > /dev/null 2>&1 || bad "was refused by GitHub (cut short, expired or for another repo)."
+          [ "${#GH_TOKEN}" = 93 ] || bad "has ${#GH_TOKEN} characters instead of 93, so part is missing or extra. Paste it again."
+          gh api "repos/$GH_REPO" --jq .name > /dev/null 2>&1 || bad "was refused by GitHub (expired, replaced or for another repo)."
       - uses: actions/checkout@v4
         with: { path: engine }
       - name: Get what to crawl (private)
