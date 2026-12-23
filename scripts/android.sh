@@ -45,8 +45,6 @@ case "${1:-}" in
     # A smaller screen is less to draw; the crawler reads text, not pixels.
     sh_ wm size 720x1560; sh_ wm density 290
     sh_ svc power stayon true; sh_ wm dismiss-keyguard
-    # shellcheck disable=SC2086
-    [ -z "${GEO:-}" ] || adb emu geo fix $GEO > /dev/null
     # First-boot work keeps the phone busy; wait until it calms down (up to 2 minutes).
     for _ in $(seq 24); do
       l="$(sh_ cut -d. -f1 /proc/loadavg)"; [ "${l:-99}" -gt 6 ] || break; sleep 5

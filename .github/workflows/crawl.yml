@@ -41,6 +41,8 @@ jobs:
           gh release download "$tag" -p '*.apk' -D apps/crawler > /dev/null
       - name: Set up the phone
         run: engine/scripts/android.sh setup
+      - name: Find coordinates for each location
+        run: source crawler/config/job.env; export PINCODES; engine/scripts/locate.py crawler work/locations.tsv
       # After the large downloads, so they stay off the home connection.
       - name: Connect through the home PC
         uses: tailscale/github-action@v4
@@ -52,11 +54,11 @@ jobs:
       - name: Check the connection
         run: engine/scripts/home_connection.sh check
       - name: Start the phone
-        run: source crawler/config/run.env; export GEO; engine/scripts/android.sh boot
+        run: engine/scripts/android.sh boot
       - name: Install the apps
         run: engine/scripts/android.sh install apps
       - name: Crawl
-        run: engine/scripts/crawl.sh crawler apps
+        run: engine/scripts/crawl.sh crawler apps work/locations.tsv
       - name: Leave the home PC's connection
         if: always()
         run: engine/scripts/home_connection.sh leave || true
@@ -64,7 +66,8 @@ jobs:
         if: always()
         run: |
           [ -d work/out ] || exit 0
+          cp work/out/results.csv "results-$RUN.csv"
           tar -C work -czf "run-$RUN.tar.gz" out
           gh release view results > /dev/null 2>&1 || gh release create results --prerelease -n "Crawl results and diagnostics, one file per run." > /dev/null
-          gh release upload results "run-$RUN.tar.gz" $(ls work/out/*.csv 2>/dev/null) --clobber > /dev/null
+          gh release upload results "run-$RUN.tar.gz" "results-$RUN.csv" --clobber > /dev/null
           echo "Results saved privately."
