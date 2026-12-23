@@ -8,6 +8,7 @@ on: workflow_dispatch
 
 permissions:
   contents: read
+  id-token: write   # lets Tailscale verify this repo (no stored key)
 
 concurrency:
   group: crawl
@@ -40,12 +41,25 @@ jobs:
           gh release download "$tag" -p '*.apk' -D apps/crawler > /dev/null
       - name: Set up the phone
         run: engine/scripts/android.sh setup
+      # After the large downloads, so they stay off the home connection.
+      - name: Connect through the home PC
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OIDC_CLIENT_ID }}
+          audience: ${{ secrets.TS_OIDC_AUDIENCE }}
+          tags: tag:ci
+          args: --exit-node=${{ secrets.TS_EXIT_NODE }}
+      - name: Check the connection
+        run: engine/scripts/home_connection.sh check
       - name: Start the phone
         run: source crawler/config/run.env; export GEO; engine/scripts/android.sh boot
       - name: Install the apps
         run: engine/scripts/android.sh install apps
       - name: Crawl
         run: engine/scripts/crawl.sh crawler apps
+      - name: Leave the home PC's connection
+        if: always()
+        run: engine/scripts/home_connection.sh leave || true
       - name: Save the results (private)
         if: always()
         run: |
