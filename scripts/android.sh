@@ -41,10 +41,11 @@ case "${1:-}" in
     done
     for k in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $k 0; done
     sh_ settings put global hide_error_dialogs 1
-    sh_ settings put secure location_mode 3
+    sh_ cmd location set-location-enabled true
     # A smaller screen is less to draw; the crawler reads text, not pixels.
     sh_ wm size 720x1560; sh_ wm density 290
     sh_ svc power stayon true; sh_ wm dismiss-keyguard
+    [ "$(sh_ cmd location is-location-enabled)" = true ] || echo "::warning::The phone's location is still off."
     # First-boot work keeps the phone busy; wait until it calms down (up to 2 minutes).
     for _ in $(seq 24); do
       l="$(sh_ cut -d. -f1 /proc/loadavg)"; [ "${l:-99}" -gt 6 ] || break; sleep 5
