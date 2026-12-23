@@ -1,11 +1,11 @@
 # purple-peacock-engine
 
-Public runner for a private Android app. This repo holds only the workflow: no source, no data.
-The `build` workflow (manual) checks out the private repo with the `PRIVATE_REPO_TOKEN` secret,
-builds a debug APK and saves it as a release in the private repo. Build output is kept out of the
-public log, and nothing is uploaded here.
+Public runner for a private Android crawler. This repo holds only scripts and the workflow; it holds
+no data. A run fetches the app, its job list and the saved phone from a private repo with
+`PRIVATE_REPO_TOKEN`, crawls on a virtual phone, and writes results back to the private repo.
+Nothing sensitive is committed, logged or uploaded as an artifact here.
 
-Setup: add `PRIVATE_REPO_TOKEN` (fine-grained token, only the private repo, Contents: read and write)
-under Settings > Secrets and variables > Actions.
+Start: Actions > Crawl > Run workflow. There is no schedule.
 
-Each build is signed with a fresh debug key, so uninstall the old APK before installing a new one.
+Secrets: `PRIVATE_REPO_TOKEN` (only the private repo, Contents read and write) and
+`PHONE_STATE_KEY` (any long password; encrypts the saved phone).

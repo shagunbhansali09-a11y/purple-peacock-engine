@@ -20,18 +20,21 @@ sh_() { timeout 60 adb shell "$@" 2>/dev/null | tr -d '\r' || true; }
 case "${1:-}" in
   setup)
     sudo chmod 666 /dev/kvm || die "No hardware acceleration on this machine."
+    # The GitHub machine is short on disk; drop toolchains a crawl never uses.
+    [ "${GITHUB_ACTIONS:-}" != true ] || sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
     yes 2>/dev/null | sdkmanager --licenses > /dev/null 2>&1 || true
     sdkmanager --install platform-tools emulator "$IMAGE" > "$WORK/sdk.log" 2>&1 || die "Android download failed."
     mkdir -p "$ANDROID_AVD_HOME"
     if [ ! -d "$ANDROID_AVD_HOME/$AVD.avd" ]; then
       echo no | avdmanager create avd -n "$AVD" -k "$IMAGE" -d pixel_5 > "$WORK/avd.log" 2>&1 || die "Could not create the phone."
-      { echo "hw.ramSize=4096"; echo "disk.dataPartition.size=6G"; echo "hw.keyboard=yes"; } >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
+      { echo "hw.ramSize=4096"; echo "disk.dataPartition.size=5G"; echo "hw.keyboard=yes"; } >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
     fi
     log "Phone ready to start." ;;
   boot)
     t=$SECONDS
     nohup emulator -avd "$AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none \
       -gpu swiftshader_indirect -timezone Asia/Kolkata > "$WORK/emulator.log" 2>&1 &
+    sleep 5; pgrep -f "avd $AVD" > /dev/null || { cp "$WORK/emulator.log" "$WORK/emulator_failed.log"; die "The phone stopped right after starting."; }
     timeout 300 adb wait-for-device || die "The phone did not start."
     until [ "$(sh_ getprop sys.boot_completed)" = 1 ]; do
       [ $((SECONDS - t)) -lt 400 ] || die "The phone did not finish starting."; sleep 2
