@@ -27,7 +27,7 @@ case "${1:-}" in
     mkdir -p "$ANDROID_AVD_HOME"
     if [ ! -d "$ANDROID_AVD_HOME/$AVD.avd" ]; then
       echo no | avdmanager create avd -n "$AVD" -k "$IMAGE" -d pixel_5 > "$WORK/avd.log" 2>&1 || die "Could not create the phone."
-      { echo "hw.ramSize=4096"; echo "disk.dataPartition.size=5G"; echo "hw.keyboard=yes"; } >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
+      { echo "hw.ramSize=3584"; echo "disk.dataPartition.size=5G"; echo "hw.keyboard=yes"; } >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
     fi
     log "Phone ready to start." ;;
   boot)
@@ -40,9 +40,16 @@ case "${1:-}" in
       [ $((SECONDS - t)) -lt 400 ] || die "The phone did not finish starting."; sleep 2
     done
     for k in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $k 0; done
+    sh_ settings put global hide_error_dialogs 1
+    # A smaller screen is less to draw; the crawler reads text, not pixels.
+    sh_ wm size 720x1560; sh_ wm density 290
     sh_ svc power stayon true; sh_ wm dismiss-keyguard
     # shellcheck disable=SC2086
     [ -z "${GEO:-}" ] || adb emu geo fix $GEO > /dev/null
+    # First-boot work keeps the phone busy; wait until it calms down (up to 2 minutes).
+    for _ in $(seq 24); do
+      l="$(sh_ cut -d. -f1 /proc/loadavg)"; [ "${l:-99}" -gt 6 ] || break; sleep 5
+    done
     log "Phone started in $((SECONDS - t))s." ;;
   install)
     adb install-multiple -r -g "$2"/target/*.apk > "$WORK/install.log" 2>&1 || die "The shopping app did not install."
