@@ -1,6 +1,6 @@
 name: Crawl
 
-# Public engine, private data. The app, what to crawl, the saved sign-in and the results all live
+# Public engine, private data. The apps, what to crawl and the results all live
 # in the PRIVATE repo, reached with PRIVATE_REPO_TOKEN. Nothing is uploaded as an artifact here,
 # because artifacts and logs of a public repo are public. Manual start only.
 
@@ -21,14 +21,11 @@ jobs:
       WORK: ${{ github.workspace }}/work
       GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
       GH_REPO: ${{ github.repository_owner }}/purple-peacock-crawler
-      PHONE_STATE_KEY: ${{ secrets.PHONE_STATE_KEY }}
       CRAWL_TIMEOUT_MIN: "75"
       RUN: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      - name: Check the secrets
-        run: |
-          [ -n "$GH_TOKEN" ] || { echo "::error::PRIVATE_REPO_TOKEN secret is missing."; exit 1; }
-          [ -n "$PHONE_STATE_KEY" ] || { echo "::error::PHONE_STATE_KEY secret is missing."; exit 1; }
+      - name: Check the secret
+        run: '[ -n "$GH_TOKEN" ] || { echo "::error::PRIVATE_REPO_TOKEN secret is missing."; exit 1; }'
       - uses: actions/checkout@v4
         with: { path: engine }
       - name: Get what to crawl (private)
@@ -43,20 +40,12 @@ jobs:
           gh release download "$tag" -p '*.apk' -D apps/crawler > /dev/null
       - name: Set up the phone
         run: engine/scripts/android.sh setup
-      - name: Restore the saved sign-in (private)
-        run: engine/scripts/phone_state.sh restore
       - name: Start the phone
         run: source crawler/config/run.env; export GEO; engine/scripts/android.sh boot
       - name: Install the apps
         run: engine/scripts/android.sh install apps
       - name: Crawl
         run: engine/scripts/crawl.sh crawler apps
-      - name: Stop the phone
-        if: always()
-        run: engine/scripts/android.sh stop || true
-      - name: Save the refreshed sign-in (private)
-        if: success()
-        run: engine/scripts/phone_state.sh save || echo "::warning::Could not save the sign-in; the previous one stays in use."
       - name: Save the results (private)
         if: always()
         run: |
