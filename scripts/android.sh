@@ -41,6 +41,7 @@ case "${1:-}" in
     done
     for k in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $k 0; done
     sh_ settings put global hide_error_dialogs 1
+    sh_ settings put secure location_mode 3
     # A smaller screen is less to draw; the crawler reads text, not pixels.
     sh_ wm size 720x1560; sh_ wm density 290
     sh_ svc power stayon true; sh_ wm dismiss-keyguard
