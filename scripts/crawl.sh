@@ -17,7 +17,12 @@ log() { printf '[%s] %s\n' "$(date -u +%T)" "$*"; }
 sh_() { timeout 60 adb shell "$@" 2>/dev/null | tr -d '\r' || true; }
 snap() {
   timeout 30 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true
-  sh_ uiautomator dump /sdcard/w.xml > /dev/null; timeout 30 adb pull /sdcard/w.xml "$OUT/$1.xml" > /dev/null 2>&1 || true
+  # An animated screen can make the dump fail, so remove the old file: never read a stale screen.
+  rm -f "$OUT/$1.xml"
+  for _ in 1 2 3; do
+    sh_ rm -f /sdcard/w.xml > /dev/null; sh_ uiautomator dump /sdcard/w.xml > /dev/null
+    timeout 30 adb pull /sdcard/w.xml "$OUT/$1.xml" > /dev/null 2>&1 && break
+  done || true
 }
 finish() {
   adb logcat -d -t 3000 > "$OUT/logcat.txt" 2>/dev/null || true
@@ -70,6 +75,7 @@ if signin_screen 1_opened; then
   for _ in 1 2 3; do
     tap 1b_skipped Skip || { log "No Skip button."; exit 4; }
     sleep 12; snap 1b_skipped
+    # No readable screen means the app is busy drawing something new, so the sign-in is gone.
     signin_screen 1b_skipped || break
   done
   ! signin_screen 1b_skipped || { log "The shopping app insists on a sign-in."; exit 4; }
